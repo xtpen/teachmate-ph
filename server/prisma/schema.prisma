@@ -1,0 +1,247 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum AssessmentType {
+  QUIZ
+  ACTIVITY
+  PERFORMANCE_TASK
+  PROJECT
+  EXAM
+}
+
+enum GradeComponentType {
+  WRITTEN_WORKS
+  PERFORMANCE_TASKS
+  QUARTERLY_ASSESSMENT
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+}
+
+enum TeacherType {
+  ELEMENTARY
+  HIGH_SCHOOL
+}
+
+model Teacher {
+  id             String          @id @default(cuid())
+  name           String
+  email          String          @unique
+  passwordHash   String
+  teacherType    TeacherType     @default(HIGH_SCHOOL)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  classes        Class[]
+  lessonPlans    LessonPlan[]
+  quizzes        Quiz[]
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+}
+
+model Class {
+  id          String       @id @default(cuid())
+  teacherId   String
+  name        String
+  subject     String
+  gradeLevel  String
+  schoolYear  String
+  section     String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  teacher     Teacher      @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  students    Student[]
+  attendance  AttendanceRecord[]
+  assessments Assessment[]
+  lessons     LessonPlan[]
+  quizzes     Quiz[]
+
+  @@index([teacherId])
+}
+
+model Student {
+  id                   String             @id @default(cuid())
+  classId              String
+  firstName            String
+  middleName           String?
+  lastName             String
+  learnerRef           String?
+  sex                  String?
+  age                  Int?
+  contactNumber        String?
+  learningModality     String?
+  remarks              String?
+  houseNumberAndStreet String?
+  barangay             String?
+  cityMunicipality     String?
+  province             String?
+  fatherName           String?
+  fatherContactNumber  String?
+  motherName           String?
+  motherContactNumber  String?
+  guardianName         String?
+  guardianRelationship String?
+  guardianContactNumber String?
+  schoolName           String?
+  gradeLevel           String?
+  section              String?
+  previousSchool       String?
+  isActive             Boolean            @default(true)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  class                Class              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  attendance           AttendanceRecord[]
+  scores               StudentScore[]
+
+  @@index([classId])
+}
+
+model AttendanceRecord {
+  id        String           @id @default(cuid())
+  classId   String
+  studentId String
+  date      DateTime
+  status    AttendanceStatus
+  remarks   String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  class     Class            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  student   Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, date])
+  @@index([classId, date])
+}
+
+model Assessment {
+  id            String             @id @default(cuid())
+  classId        String
+  title          String
+  type           AssessmentType
+  componentType  GradeComponentType
+  totalPoints    Float
+  assessmentDate DateTime
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  class          Class              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  scores         StudentScore[]
+
+  @@index([classId])
+}
+
+model StudentScore {
+  id           String      @id @default(cuid())
+  assessmentId String
+  studentId    String
+  score        Float?
+  isMissing    Boolean     @default(false)
+  remarks      String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  assessment   Assessment  @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  student      Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assessmentId, studentId])
+}
+
+model LessonPlan {
+  id           String   @id @default(cuid())
+  teacherId    String
+  classId      String?
+  subject      String
+  gradeLevel   String
+  topic        String
+  lessonDate   DateTime
+  objectives   String
+  materials    String?
+  procedure    String?
+  motivation   String?
+  lessonProper String?
+  activity     String?
+  assessment   String?
+  assignment   String?
+  reflection   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  teacher      Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  class        Class?   @relation(fields: [classId], references: [id], onDelete: SetNull)
+  quizzes      Quiz[]
+
+  @@index([teacherId])
+}
+
+model Quiz {
+  id           String         @id @default(cuid())
+  teacherId    String
+  classId      String?
+  lessonPlanId String?
+  title        String
+  subject      String
+  gradeLevel   String
+  topic        String
+  difficulty   String
+  quizType     String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  teacher      Teacher        @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  class        Class?         @relation(fields: [classId], references: [id], onDelete: SetNull)
+  lessonPlan   LessonPlan?    @relation(fields: [lessonPlanId], references: [id], onDelete: SetNull)
+  questions    QuizQuestion[]
+
+  @@index([teacherId])
+}
+
+model QuizQuestion {
+  id         String   @id @default(cuid())
+  quizId     String
+  prompt     String
+  choices    Json?
+  answer     String
+  points     Float    @default(1)
+  orderIndex Int
+  quiz       Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id                String             @id @default(cuid())
+  teacherId         String
+  type              String
+  title             String
+  message           String
+  status            NotificationStatus @default(UNREAD)
+  relatedEntityType String?
+  relatedEntityId   String?
+  createdAt         DateTime           @default(now())
+  readAt            DateTime?
+  teacher           Teacher            @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([teacherId, status])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  teacherId   String
+  action      String
+  entityType  String?
+  entityId    String?
+  description String?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+  teacher     Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([teacherId, createdAt])
+}
